@@ -1,5 +1,39 @@
 "use client";
+import { useState } from "react";
+
 export default function Home() {
+  const [email, setEmail] = useState("");
+  const [mode, setMode] = useState<"dating" | "bff" | "social">("dating");
+  const [status, setStatus] = useState<"idle" | "loading" | "success" | "error">("idle");
+  const [errorMessage, setErrorMessage] = useState("");
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setStatus("loading");
+    setErrorMessage("");
+
+    try {
+      const res = await fetch("/api/waitlist", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, mode }),
+      });
+
+      const data = await res.json();
+
+      if (res.ok) {
+        setStatus("success");
+        setEmail("");
+      } else {
+        setStatus("error");
+        setErrorMessage(data.error || "Bir hata oluştu");
+      }
+    } catch (err) {
+      setStatus("error");
+      setErrorMessage("Bağlantı hatası");
+    }
+  };
+
   return (
     <div className="min-h-screen bg-zinc-950 text-zinc-50">
       {/* Top bar */}
@@ -155,29 +189,107 @@ export default function Home() {
               Tanış kapalı beta. Şehir ve denge kotasıyla açıyoruz. E-posta bırak, açılır açılmaz haber verelim.
             </p>
 
-            <form
-              className="mt-6 flex flex-col gap-3 sm:flex-row"
-              onSubmit={(e) => {
-                e.preventDefault();
-                alert("Bekleme listesi backend’i henüz yok. Bir sonraki adımda Supabase ile bağlayacağız.");
-              }}
-            >
-              <input
-                type="email"
-                required
-                placeholder="E-posta adresin"
-                className="w-full rounded-2xl border border-white/15 bg-zinc-950/40 px-4 py-3 text-sm text-white placeholder:text-zinc-500 outline-none focus:ring-2 focus:ring-white/25"
-              />
-              <button
-                type="submit"
-                className="rounded-2xl bg-white px-5 py-3 text-sm font-semibold text-zinc-950 hover:bg-zinc-200"
-              >
-                Listeye gir
-              </button>
-            </form>
+            <form className="mt-6" onSubmit={handleSubmit}>
+              <div className="mb-4">
+                <label className="mb-2 block text-sm font-medium text-zinc-300">
+                  Ne için katılmak istiyorsun?
+                </label>
+                <div className="flex flex-wrap gap-2">
+                  {[
+                    { value: "dating" as const, label: "Dating" },
+                    { value: "bff" as const, label: "BFF" },
+                    { value: "social" as const, label: "Sosyal" },
+                  ].map((option) => (
+                    <button
+                      key={option.value}
+                      type="button"
+                      onClick={() => setMode(option.value)}
+                      className={`rounded-2xl border px-5 py-2.5 text-sm font-medium transition-colors ${
+                        mode === option.value
+                          ? "border-white bg-white text-zinc-950"
+                          : "border-white/15 bg-white/5 text-zinc-300 hover:bg-white/10"
+                      }`}
+                    >
+                      {option.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
 
-            <div className="mt-4 text-xs text-zinc-400">
-              Spam yok. İstediğin zaman çıkarsın.
+              <div className="flex flex-col gap-3 sm:flex-row">
+                <input
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="E-posta adresin"
+                  disabled={status === "loading"}
+                  className="w-full rounded-2xl border border-white/15 bg-zinc-950/40 px-4 py-3 text-sm text-white placeholder:text-zinc-500 outline-none focus:ring-2 focus:ring-white/25 disabled:opacity-50"
+                />
+                <button
+                  type="submit"
+                  disabled={status === "loading"}
+                  className="rounded-2xl bg-white px-5 py-3 text-sm font-semibold text-zinc-950 hover:bg-zinc-200 disabled:opacity-50"
+                >
+                  {status === "loading" ? "Gönderiliyor..." : "Listeye gir"}
+                </button>
+              </div>
+
+              {status === "success" && (
+                <div className="mt-4 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-300">
+                  Harika! Bekleme listesine eklendin. Yakında haber vereceğiz.
+                </div>
+              )}
+
+              {status === "error" && (
+                <div className="mt-4 rounded-2xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">
+                  {errorMessage}
+                </div>
+              )}
+
+              <div className="mt-4 text-xs text-zinc-400">
+                Spam yok. İstediğin zaman çıkarsın.
+              </div>
+            </form>
+          </div>
+        </section>
+
+        {/* FAQ */}
+        <section className="mt-16">
+          <h2 className="text-2xl font-semibold tracking-tight">Sık sorulan sorular</h2>
+          <p className="mt-3 max-w-2xl text-sm leading-relaxed text-zinc-300">
+            Tanış hakkında merak ettikleriniz
+          </p>
+
+          <div className="mt-8 grid gap-4 md:grid-cols-3">
+            <div className="rounded-3xl border border-white/10 bg-white/5 p-6">
+              <div className="text-base font-semibold text-white/90">
+                Tanış diğer uygulamalardan nasıl farklı?
+              </div>
+              <div className="mt-3 text-sm leading-relaxed text-zinc-300">
+                Tanış'ta amaç sonsuz mesajlaşma değil, gerçek buluşma. En az 3 foto ve yüz görünümü zorunlu.
+                Doğrulama olmadan mesaj yok. Kalite ve güven odaklı.
+              </div>
+            </div>
+
+            <div className="rounded-3xl border border-white/10 bg-white/5 p-6">
+              <div className="text-base font-semibold text-white/90">
+                Davet sistemi nasıl çalışıyor?
+              </div>
+              <div className="mt-3 text-sm leading-relaxed text-zinc-300">
+                İlk etapta kapalı beta. Şehir ve cinsiyet dengesi için kota ile açıyoruz.
+                Bekleme listesine katıl, sıra sana geldiğinde haber verelim.
+              </div>
+            </div>
+
+            <div className="rounded-3xl border border-white/10 bg-white/5 p-6">
+              <div className="text-base font-semibold text-white/90">
+                Mobil uygulama var mı?
+              </div>
+              <div className="mt-3 text-sm leading-relaxed text-zinc-300">
+                İlk sürüm tanis.to'da web olarak çıkıyor. Ardından kullanıcı geri bildirimleriyle
+                Android ve iOS versiyonlarını paketleyip yayınlayacağız.
+              </div>
             </div>
           </div>
         </section>
