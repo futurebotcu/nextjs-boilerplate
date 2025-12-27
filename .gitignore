@@ -44,3 +44,7 @@ next-env.d.ts
 # waitlist data
 data/waitlist.jsonl
 waitlist.jsonl
+
+# local scratch
+MUTLAKA
+
