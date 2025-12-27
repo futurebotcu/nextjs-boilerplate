@@ -32,6 +32,17 @@ function checkRateLimit(ip: string): boolean {
 }
 
 export async function POST(request: NextRequest) {
+  const isDev = process.env.NODE_ENV === "development";
+
+  // DEV modda request headers logla
+  if (isDev) {
+    console.log("[DEV] Request headers:", {
+      "content-type": request.headers.get("content-type"),
+      "content-length": request.headers.get("content-length"),
+      "user-agent": request.headers.get("user-agent"),
+    });
+  }
+
   // Content-Type güvenlik kontrolü
   const contentType = request.headers.get("content-type") || "";
   if (!contentType.includes("application/json")) {
@@ -55,13 +66,43 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  let body: any;
-
-  // JSON parse güvenli
+  // Robust JSON parsing: request.text() kullan, sonra JSON.parse()
+  let raw: string;
   try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ error: "Geçersiz JSON" }, { status: 400 });
+    raw = await request.text();
+  } catch (err: any) {
+    return NextResponse.json(
+      {
+        error: "Body okunamadı",
+        ...(isDev && { detail: err?.message || String(err) }),
+      },
+      { status: 400 }
+    );
+  }
+
+  // Boş body kontrolü
+  if (!raw || raw.trim() === "") {
+    return NextResponse.json({ error: "Body boş" }, { status: 400 });
+  }
+
+  let body: any;
+  try {
+    body = JSON.parse(raw);
+  } catch (err: any) {
+    if (isDev) {
+      console.error("[DEV] JSON parse failed:", err.message);
+      console.error("[DEV] Raw body preview:", raw.slice(0, 200));
+    }
+    return NextResponse.json(
+      {
+        error: "Geçersiz JSON",
+        ...(isDev && {
+          detail: err?.message || String(err),
+          rawPreview: raw.slice(0, 200),
+        }),
+      },
+      { status: 400 }
+    );
   }
 
   try {
@@ -139,7 +180,6 @@ export async function POST(request: NextRequest) {
     console.error("Waitlist error:", error);
 
     // Dev ortamında detaylı hata döndür
-    const isDev = process.env.NODE_ENV === "development";
     return NextResponse.json(
       {
         error: "Sunucu hatası",
