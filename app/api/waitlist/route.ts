@@ -80,25 +80,35 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  // BOM (Byte Order Mark) temizle (encoding sorunları için)
+  raw = raw.replace(/^\uFEFF/, "");
+
   // Boş body kontrolü
   if (!raw || raw.trim() === "") {
     return NextResponse.json({ error: "Body boş" }, { status: 400 });
   }
 
+  // x-debug header varsa debug bilgisi döndür
+  const xDebug = request.headers.get("x-debug") === "1";
+
   let body: any;
   try {
     body = JSON.parse(raw);
   } catch (err: any) {
-    if (isDev) {
-      console.error("[DEV] JSON parse failed:", err.message);
-      console.error("[DEV] Raw body preview:", raw.slice(0, 200));
+    if (isDev || xDebug) {
+      console.error("[DEBUG] JSON parse failed:", err.message);
+      console.error("[DEBUG] Raw body preview:", raw.slice(0, 200));
+      console.error("[DEBUG] Raw body length:", raw.length);
+      console.error("[DEBUG] First 10 char codes:", raw.slice(0, 10).split("").map((c) => c.charCodeAt(0)));
     }
     return NextResponse.json(
       {
         error: "Geçersiz JSON",
-        ...(isDev && {
+        ...((isDev || xDebug) && {
           detail: err?.message || String(err),
           rawPreview: raw.slice(0, 200),
+          rawLength: raw.length,
+          firstCharCodes: raw.slice(0, 10).split("").map((c) => c.charCodeAt(0)),
         }),
       },
       { status: 400 }
