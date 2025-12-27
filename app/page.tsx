@@ -1,13 +1,13 @@
 "use client";
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 
 export default function Home() {
   const [email, setEmail] = useState("");
   const [mode, setMode] = useState<"dating" | "bff" | "social">("dating");
-  const [status, setStatus] = useState<"idle" | "loading" | "success" | "error">("idle");
+  const [status, setStatus] = useState<"idle" | "loading" | "success" | "error" | "duplicate">("idle");
   const [errorMessage, setErrorMessage] = useState("");
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setStatus("loading");
     setErrorMessage("");
@@ -22,7 +22,11 @@ export default function Home() {
       const data = await res.json();
 
       if (res.ok) {
-        setStatus("success");
+        if (data.duplicate) {
+          setStatus("duplicate");
+        } else {
+          setStatus("success");
+        }
         setEmail("");
       } else {
         setStatus("error");
@@ -196,9 +200,9 @@ export default function Home() {
                 </label>
                 <div className="flex flex-wrap gap-2">
                   {[
-                    { value: "dating" as const, label: "Dating" },
-                    { value: "bff" as const, label: "BFF" },
-                    { value: "social" as const, label: "Sosyal" },
+                    { value: "dating" as const, label: "Dating", desc: "Romantik ilişki" },
+                    { value: "bff" as const, label: "BFF", desc: "Yakın arkadaşlık" },
+                    { value: "social" as const, label: "Sosyal", desc: "Genel sosyalleşme" },
                   ].map((option) => (
                     <button
                       key={option.value}
@@ -210,7 +214,10 @@ export default function Home() {
                           : "border-white/15 bg-white/5 text-zinc-300 hover:bg-white/10"
                       }`}
                     >
-                      {option.label}
+                      <div>{option.label}</div>
+                      <div className={`text-xs ${mode === option.value ? "text-zinc-600" : "text-zinc-500"}`}>
+                        {option.desc}
+                      </div>
                     </button>
                   ))}
                 </div>
@@ -241,6 +248,12 @@ export default function Home() {
                 </div>
               )}
 
+              {status === "duplicate" && (
+                <div className="mt-4 rounded-2xl border border-blue-500/30 bg-blue-500/10 px-4 py-3 text-sm text-blue-300">
+                  Zaten kayıtlısın! Aynı e-posta ve mod ile daha önce kaydolmuşsun. Sıra sana geldiğinde haber vereceğiz.
+                </div>
+              )}
+
               {status === "error" && (
                 <div className="mt-4 rounded-2xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">
                   {errorMessage}
@@ -248,7 +261,7 @@ export default function Home() {
               )}
 
               <div className="mt-4 text-xs text-zinc-400">
-                Spam yok. İstediğin zaman çıkarsın.
+                Spam yok. Verilerini sadece beta daveti için kullanıyoruz. İstediğin zaman listeden çıkabilirsin.
               </div>
             </form>
           </div>
@@ -295,11 +308,16 @@ export default function Home() {
         </section>
 
         <footer className="mt-14 border-t border-white/10 pt-8 text-xs text-zinc-400">
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <div>© {new Date().getFullYear()} Tanış</div>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <div>© {new Date().getFullYear()} Tanış</div>
+              <div className="mt-1">
+                İletişim: <a href="mailto:hi@tanis.to" className="text-zinc-300 hover:text-white">hi@tanis.to</a>
+              </div>
+            </div>
             <div className="flex gap-4">
-              <a className="hover:text-zinc-200" href="#">
-                KVKK / Gizlilik (yakında)
+              <a className="hover:text-zinc-200" href="/privacy">
+                Gizlilik Politikası
               </a>
               <a className="hover:text-zinc-200" href="#">
                 Kullanım Şartları (yakında)
