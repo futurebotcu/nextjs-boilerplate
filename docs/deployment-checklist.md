@@ -169,11 +169,24 @@ Vercel Dashboard → Domains:
 - [ ] CSV export test edildi
 - [ ] İlk waitlist yedek alındı
 
-### Next Steps (Post-Beta)
-- [ ] Waitlist → Database migration
-- [ ] Rate limiting → Redis (Vercel KV)
-- [ ] Error tracking (Sentry)
-- [ ] Email servisi entegrasyonu (Resend/SendGrid)
+### Next Steps (Immediate - Production Ready)
+- [ ] **Waitlist → Database migration** (bkz. `db-migration-plan.md`)
+  - [ ] Supabase projesi oluştur
+  - [ ] Schema oluştur + RLS policies
+  - [ ] Next.js routes güncelle (lib/supabase.ts)
+  - [ ] Mevcut JSONL verilerini import et
+  - [ ] Vercel env: SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY
+- [ ] **Email confirmation** (bkz. `email-integration-plan.md`)
+  - [ ] Resend hesabı + domain verify (tanis.to)
+  - [ ] React Email template oluştur
+  - [ ] Waitlist API'ye email gönderimi ekle
+  - [ ] Vercel env: RESEND_API_KEY
+- [ ] **Rate limiting → Redis** (Vercel KV)
+  - [ ] `@upstash/ratelimit` kur
+  - [ ] Memory-based rate limit kaldır
+- [ ] **Error tracking** (Sentry)
+  - [ ] `@sentry/nextjs` kur
+  - [ ] Vercel env: SENTRY_DSN
 
 ---
 
