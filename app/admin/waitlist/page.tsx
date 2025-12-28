@@ -182,7 +182,7 @@ export default async function AdminWaitlistPage({
                       {new Date(entry.timestamp).toLocaleString("tr-TR")}
                     </td>
                     <td className="px-4 py-3 text-zinc-400 font-mono text-xs">
-                      {entry.ip || "—"}
+                      {entry.ip && entry.ip !== "unknown" ? entry.ip : "—"}
                     </td>
                   </tr>
                 ))

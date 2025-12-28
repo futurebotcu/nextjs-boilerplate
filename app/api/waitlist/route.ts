@@ -13,6 +13,36 @@ const rateLimitMap = new Map<string, { count: number; resetTime: number }>();
 const RATE_LIMIT_MAX = 30; // max requests
 const RATE_LIMIT_WINDOW = 10 * 60 * 1000; // 10 dakika (ms)
 
+/**
+ * IP adresini header'lardan güvenilir sırayla alır
+ * @param request - NextRequest
+ * @returns IP adresi veya "unknown"
+ */
+function getClientIp(request: NextRequest): string {
+  // Öncelik sırası: x-forwarded-for, x-vercel-forwarded-for, cf-connecting-ip, x-real-ip
+  const xForwardedFor = request.headers.get("x-forwarded-for");
+  if (xForwardedFor) {
+    return xForwardedFor.split(",")[0].trim();
+  }
+
+  const xVercelForwardedFor = request.headers.get("x-vercel-forwarded-for");
+  if (xVercelForwardedFor) {
+    return xVercelForwardedFor.split(",")[0].trim();
+  }
+
+  const cfConnectingIp = request.headers.get("cf-connecting-ip");
+  if (cfConnectingIp) {
+    return cfConnectingIp.trim();
+  }
+
+  const xRealIp = request.headers.get("x-real-ip");
+  if (xRealIp) {
+    return xRealIp.trim();
+  }
+
+  return "unknown";
+}
+
 function checkRateLimit(ip: string): boolean {
   const now = Date.now();
   const record = rateLimitMap.get(ip);
@@ -52,14 +82,15 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  // IP al (Vercel/proxy arkasında x-forwarded-for kullan)
-  const ip =
-    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    request.headers.get("x-real-ip") ||
-    "unknown";
+  // IP al
+  const ip = getClientIp(request);
+  const userAgent = request.headers.get("user-agent") || "unknown";
+
+  // Rate limit key: IP bilinmiyorsa user-agent bazlı key kullan
+  const rateLimitKey = ip !== "unknown" ? ip : `unknown:${userAgent.slice(0, 120)}`;
 
   // Rate limit kontrolü
-  if (!checkRateLimit(ip)) {
+  if (!checkRateLimit(rateLimitKey)) {
     return NextResponse.json(
       { error: "Çok fazla istek. Lütfen biraz bekleyin." },
       { status: 429 }
@@ -175,7 +206,6 @@ export async function POST(request: NextRequest) {
     }
 
     // Entry oluştur (IP + userAgent ekle)
-    const userAgent = request.headers.get("user-agent") || "unknown";
     const entry = {
       email: emailNorm,
       mode,

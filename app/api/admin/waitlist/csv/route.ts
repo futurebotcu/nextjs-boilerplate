@@ -12,6 +12,24 @@ interface WaitlistEntry {
   userAgent?: string;
 }
 
+/**
+ * Properly escape CSV field values
+ * - Converts null/undefined to empty string
+ * - Escapes double quotes as ""
+ * - Wraps result in double quotes
+ */
+function csvEscape(value: any): string {
+  if (value === null || value === undefined) {
+    return '""';
+  }
+
+  const str = String(value);
+  // Escape double quotes by doubling them
+  const escaped = str.replace(/"/g, '""');
+  // Always wrap in quotes for safety
+  return `"${escaped}"`;
+}
+
 export async function GET() {
   try {
     const filePath = path.join(process.cwd(), "data", "waitlist.jsonl");
@@ -36,16 +54,22 @@ export async function GET() {
       }
     }
 
-    // CSV header
-    const csv = [
-      "Email,Mode,Timestamp,IP,UserAgent",
-      ...entries.map(
-        (e) =>
-          `"${e.email}","${e.mode}","${e.timestamp}","${e.ip || ""}","${
-            e.userAgent || ""
-          }"`
-      ),
-    ].join("\n");
+    // CSV header and rows
+    const header = "Email,Mode,Timestamp,IP,UserAgent";
+    const rows = entries.map((e) => {
+      const ip = e.ip && e.ip !== "unknown" ? e.ip : "—";
+      const userAgent = e.userAgent && e.userAgent !== "unknown" ? e.userAgent : "—";
+
+      return [
+        csvEscape(e.email),
+        csvEscape(e.mode),
+        csvEscape(e.timestamp),
+        csvEscape(ip),
+        csvEscape(userAgent),
+      ].join(",");
+    });
+
+    const csv = [header, ...rows].join("\n");
 
     return new NextResponse(csv, {
       status: 200,
