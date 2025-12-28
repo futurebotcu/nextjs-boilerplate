@@ -152,40 +152,52 @@ export default async function AdminWaitlistPage({
                 <th className="px-4 py-3 text-left font-medium text-zinc-300">Mod</th>
                 <th className="px-4 py-3 text-left font-medium text-zinc-300">Tarih</th>
                 <th className="px-4 py-3 text-left font-medium text-zinc-300">IP</th>
+                <th className="px-4 py-3 text-left font-medium text-zinc-300">UserAgent</th>
               </tr>
             </thead>
             <tbody>
               {filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={4} className="px-4 py-8 text-center text-zinc-400">
+                  <td colSpan={5} className="px-4 py-8 text-center text-zinc-400">
                     Kayıt bulunamadı
                   </td>
                 </tr>
               ) : (
-                filtered.map((entry, idx) => (
-                  <tr key={idx} className="border-b border-white/5 hover:bg-white/5">
-                    <td className="px-4 py-3 text-white">{entry.email}</td>
-                    <td className="px-4 py-3">
-                      <span
-                        className={`inline-flex rounded-full px-2 py-1 text-xs font-medium ${
-                          entry.mode === "dating"
-                            ? "bg-pink-500/20 text-pink-300"
-                            : entry.mode === "bff"
-                            ? "bg-blue-500/20 text-blue-300"
-                            : "bg-emerald-500/20 text-emerald-300"
-                        }`}
+                filtered.map((entry, idx) => {
+                  const userAgent = entry.userAgent && entry.userAgent !== "unknown" ? entry.userAgent : "—";
+                  const displayUA = userAgent.length > 60 ? userAgent.slice(0, 60) + "…" : userAgent;
+
+                  return (
+                    <tr key={idx} className="border-b border-white/5 hover:bg-white/5">
+                      <td className="px-4 py-3 text-white">{entry.email}</td>
+                      <td className="px-4 py-3">
+                        <span
+                          className={`inline-flex rounded-full px-2 py-1 text-xs font-medium ${
+                            entry.mode === "dating"
+                              ? "bg-pink-500/20 text-pink-300"
+                              : entry.mode === "bff"
+                              ? "bg-blue-500/20 text-blue-300"
+                              : "bg-emerald-500/20 text-emerald-300"
+                          }`}
+                        >
+                          {entry.mode}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 text-zinc-300">
+                        {new Date(entry.timestamp).toLocaleString("tr-TR")}
+                      </td>
+                      <td className="px-4 py-3 text-zinc-400 font-mono text-xs">
+                        {entry.ip && entry.ip !== "unknown" ? entry.ip : "—"}
+                      </td>
+                      <td
+                        className="px-4 py-3 text-zinc-400 font-mono text-xs max-w-[320px] truncate"
+                        title={userAgent}
                       >
-                        {entry.mode}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-zinc-300">
-                      {new Date(entry.timestamp).toLocaleString("tr-TR")}
-                    </td>
-                    <td className="px-4 py-3 text-zinc-400 font-mono text-xs">
-                      {entry.ip && entry.ip !== "unknown" ? entry.ip : "—"}
-                    </td>
-                  </tr>
-                ))
+                        {displayUA}
+                      </td>
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>
