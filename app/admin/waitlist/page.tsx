@@ -95,8 +95,34 @@ export default async function AdminWaitlistPage({
           ))}
         </div>
 
+        {/* Summary Stats */}
+        <div className="mt-8 grid gap-3 sm:grid-cols-3">
+          <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
+            <div className="text-xs text-zinc-400">Toplam Kayıt</div>
+            <div className="mt-1 text-xl font-semibold text-white">{entries.length}</div>
+          </div>
+          <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
+            <div className="text-xs text-zinc-400">Filtrelenmiş</div>
+            <div className="mt-1 text-xl font-semibold text-white">{filtered.length}</div>
+          </div>
+          <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
+            <div className="text-xs text-zinc-400">Son Kayıt</div>
+            <div className="mt-1 text-sm font-medium text-white">
+              {entries.length > 0
+                ? new Date(entries[0].timestamp).toLocaleString("tr-TR", {
+                    day: "2-digit",
+                    month: "2-digit",
+                    year: "numeric",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })
+                : "—"}
+            </div>
+          </div>
+        </div>
+
         {/* Filters */}
-        <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+        <div className="mt-6 flex flex-col gap-3 sm:flex-row">
           <form className="flex-1">
             <input
               type="search"
