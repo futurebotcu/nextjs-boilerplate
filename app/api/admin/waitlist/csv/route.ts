@@ -43,11 +43,15 @@ export async function GET() {
 
     const csv = [header, ...rows].join("\n");
 
-    return new NextResponse(csv, {
+    // Add UTF-8 BOM for Excel compatibility
+    const csvWithBOM = "\uFEFF" + csv;
+
+    return new NextResponse(csvWithBOM, {
       status: 200,
       headers: {
-        "Content-Type": "text/csv",
-        "Content-Disposition": `attachment; filename="waitlist-${new Date().toISOString().split("T")[0]}.csv"`,
+        "Content-Type": "text/csv; charset=utf-8",
+        "Content-Disposition": 'attachment; filename="waitlist.csv"',
+        "Cache-Control": "no-store",
       },
     });
   } catch (error: any) {
