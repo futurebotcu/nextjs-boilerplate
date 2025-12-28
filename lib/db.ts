@@ -1,7 +1,16 @@
 import Database from "better-sqlite3";
 import path from "path";
 
-const DB_PATH = path.join(process.cwd(), "data", "waitlist.db");
+/**
+ * Get database path from environment or use default
+ * This allows configuring the DB location for serverless/prod environments
+ */
+function getDbPath(): string {
+  if (process.env.WAITLIST_DB_PATH) {
+    return process.env.WAITLIST_DB_PATH;
+  }
+  return path.join(process.cwd(), "data", "waitlist.db");
+}
 
 let db: Database.Database | null = null;
 
@@ -10,6 +19,8 @@ let db: Database.Database | null = null;
  */
 export function getDb(): Database.Database {
   if (!db) {
+    const DB_PATH = getDbPath();
+
     // Ensure data directory exists
     const fs = require("fs");
     const dataDir = path.dirname(DB_PATH);
@@ -19,7 +30,7 @@ export function getDb(): Database.Database {
 
     db = new Database(DB_PATH);
 
-    // Initialize schema
+    // Initialize schema (safe for concurrent calls)
     initSchema(db);
   }
 
@@ -28,6 +39,7 @@ export function getDb(): Database.Database {
 
 /**
  * Initialize database schema
+ * Uses IF NOT EXISTS to handle concurrent initialization safely
  */
 function initSchema(database: Database.Database) {
   database.exec(`

@@ -19,7 +19,19 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const JSONL_FILE = path.join(__dirname, "..", "data", "waitlist.jsonl");
-const DB_FILE = path.join(__dirname, "..", "data", "waitlist.db");
+
+/**
+ * Get database path from environment or use default
+ * Matches lib/db.ts getDbPath() logic
+ */
+function getDbPath() {
+  if (process.env.WAITLIST_DB_PATH) {
+    return process.env.WAITLIST_DB_PATH;
+  }
+  return path.join(__dirname, "..", "data", "waitlist.db");
+}
+
+const DB_FILE = getDbPath();
 
 async function migrate() {
   console.log("🔄 Migrating waitlist.jsonl to SQLite...\n");
