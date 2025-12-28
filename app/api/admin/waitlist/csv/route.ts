@@ -1,16 +1,7 @@
 import { NextResponse } from "next/server";
-import { promises as fs } from "fs";
-import path from "path";
+import { getAllWaitlistEntries, WaitlistEntry } from "@/lib/db";
 
 export const runtime = "nodejs";
-
-interface WaitlistEntry {
-  email: string;
-  mode: string;
-  timestamp: string;
-  ip?: string;
-  userAgent?: string;
-}
 
 /**
  * Properly escape CSV field values
@@ -32,27 +23,8 @@ function csvEscape(value: any): string {
 
 export async function GET() {
   try {
-    const filePath = path.join(process.cwd(), "data", "waitlist.jsonl");
-
-    let entries: WaitlistEntry[] = [];
-    try {
-      const fileContent = await fs.readFile(filePath, "utf8");
-      const lines = fileContent.split("\n").filter((line) => line.trim());
-
-      entries = lines
-        .map((line) => {
-          try {
-            return JSON.parse(line);
-          } catch {
-            return null;
-          }
-        })
-        .filter(Boolean);
-    } catch (err: any) {
-      if (err.code !== "ENOENT") {
-        throw err;
-      }
-    }
+    // Get all entries from database
+    const entries = getAllWaitlistEntries();
 
     // CSV header and rows
     const header = "Email,Mode,Timestamp,IP,UserAgent";

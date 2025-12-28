@@ -1,11 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { promises as fs } from "fs";
-import path from "path";
+import { insertWaitlistEntry } from "@/lib/db";
 
-// Node.js runtime zorunlu (fs için)
+// Node.js runtime zorunlu (SQLite için)
 export const runtime = "nodejs";
-
-const WAITLIST_FILE = path.join(process.cwd(), "data", "waitlist.jsonl");
 
 // Rate limiting: memory-based (MVP)
 // Production'da Redis/KV store kullan
@@ -169,53 +166,19 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // data klasörünü garanti et
-    await fs.mkdir(path.dirname(WAITLIST_FILE), { recursive: true });
-
-    // Duplicate kontrolü (MVP: dosyayı oku)
-    // Production'da DB kullan
-    let isDuplicate = false;
-    try {
-      const fileContent = await fs.readFile(WAITLIST_FILE, "utf8");
-      const lines = fileContent.split("\n").filter((line) => line.trim());
-
-      for (const line of lines) {
-        try {
-          const entry = JSON.parse(line);
-          if (entry.email === emailNorm && entry.mode === mode) {
-            isDuplicate = true;
-            break;
-          }
-        } catch {
-          // Bozuk satırı atla
-        }
-      }
-    } catch (err: any) {
-      // Dosya yoksa devam et (ilk entry)
-      if (err.code !== "ENOENT") {
-        throw err;
-      }
-    }
-
-    // Duplicate ise yeni entry ekleme
-    if (isDuplicate) {
-      return NextResponse.json(
-        { ok: true, duplicate: true },
-        { status: 200 }
-      );
-    }
-
-    // Entry oluştur (IP + userAgent ekle)
-    const entry = {
+    // Insert into database
+    const result = insertWaitlistEntry({
       email: emailNorm,
       mode,
       timestamp: new Date().toISOString(),
       ip,
       userAgent,
-    };
-    await fs.appendFile(WAITLIST_FILE, JSON.stringify(entry) + "\n", "utf8");
+    });
 
-    return NextResponse.json({ ok: true }, { status: 200 });
+    return NextResponse.json(
+      { ok: true, duplicate: result.duplicate },
+      { status: 200 }
+    );
   } catch (error: any) {
     console.error("Waitlist error:", error);
 

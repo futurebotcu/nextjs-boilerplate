@@ -43,6 +43,8 @@ next-env.d.ts
 
 # waitlist data
 data/waitlist.jsonl
+data/waitlist.db
+data/waitlist.db-*
 waitlist.jsonl
 
 # local scratch

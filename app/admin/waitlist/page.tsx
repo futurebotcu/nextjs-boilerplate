@@ -1,37 +1,10 @@
-import { promises as fs } from "fs";
-import path from "path";
 import Link from "next/link";
+import { getAllWaitlistEntries, WaitlistEntry } from "@/lib/db";
 
 export const runtime = "nodejs";
 
-interface WaitlistEntry {
-  email: string;
-  mode: "dating" | "bff" | "social";
-  timestamp: string;
-  ip?: string;
-  userAgent?: string;
-}
-
-async function getWaitlistData(): Promise<WaitlistEntry[]> {
-  const filePath = path.join(process.cwd(), "data", "waitlist.jsonl");
-
-  try {
-    const fileContent = await fs.readFile(filePath, "utf8");
-    const lines = fileContent.split("\n").filter((line) => line.trim());
-
-    return lines.map((line) => {
-      try {
-        return JSON.parse(line);
-      } catch {
-        return null;
-      }
-    }).filter(Boolean);
-  } catch (err: any) {
-    if (err.code === "ENOENT") {
-      return [];
-    }
-    throw err;
-  }
+function getWaitlistData(): WaitlistEntry[] {
+  return getAllWaitlistEntries();
 }
 
 export default async function AdminWaitlistPage({
@@ -40,7 +13,7 @@ export default async function AdminWaitlistPage({
   searchParams: Promise<{ mode?: string; q?: string; page?: string }>;
 }) {
   const params = await searchParams;
-  const entries = await getWaitlistData();
+  const entries = getWaitlistData();
 
   // Filter by mode
   let filtered = entries;
