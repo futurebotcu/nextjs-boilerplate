@@ -101,10 +101,23 @@ export async function POST(request: NextRequest) {
   } catch (err: any) {
     return NextResponse.json(
       {
+        ok: false,
         error: "Body okunamadı",
         ...(isDev && { detail: err?.message || String(err) }),
       },
       { status: 400 }
+    );
+  }
+
+  // Body size limit: max 5KB to prevent abuse
+  const MAX_BODY_SIZE = 5 * 1024; // 5KB
+  if (raw.length > MAX_BODY_SIZE) {
+    return NextResponse.json(
+      {
+        ok: false,
+        error: "Request body too large",
+      },
+      { status: 413 }
     );
   }
 
@@ -113,7 +126,7 @@ export async function POST(request: NextRequest) {
 
   // Boş body kontrolü
   if (!raw || raw.trim() === "") {
-    return NextResponse.json({ error: "Body boş" }, { status: 400 });
+    return NextResponse.json({ ok: false, error: "Body boş" }, { status: 400 });
   }
 
   // x-debug header varsa debug bilgisi döndür
@@ -131,6 +144,7 @@ export async function POST(request: NextRequest) {
     }
     return NextResponse.json(
       {
+        ok: false,
         error: "Geçersiz JSON",
         ...((isDev || xDebug) && {
           detail: err?.message || String(err),
@@ -148,20 +162,26 @@ export async function POST(request: NextRequest) {
 
     // Email validasyonu
     if (!email || typeof email !== "string") {
-      return NextResponse.json({ error: "E-posta adresi gerekli" }, { status: 400 });
+      return NextResponse.json({ ok: false, error: "E-posta adresi gerekli" }, { status: 400 });
     }
 
     const emailNorm = email.toLowerCase().trim();
+
+    // Email length check (RFC 5321: max 254 characters)
+    if (emailNorm.length > 254) {
+      return NextResponse.json({ ok: false, error: "E-posta adresi çok uzun" }, { status: 400 });
+    }
+
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailRegex.test(emailNorm)) {
-      return NextResponse.json({ error: "Geçerli bir e-posta adresi girin" }, { status: 400 });
+      return NextResponse.json({ ok: false, error: "Geçerli bir e-posta adresi girin" }, { status: 400 });
     }
 
     // Mode validasyonu
     const validModes = ["dating", "bff", "social"];
     if (!mode || !validModes.includes(mode)) {
       return NextResponse.json(
-        { error: "Geçersiz mod. dating, bff veya social olmalı" },
+        { ok: false, error: "Geçersiz mod. dating, bff veya social olmalı" },
         { status: 400 }
       );
     }
@@ -185,6 +205,7 @@ export async function POST(request: NextRequest) {
     // Dev ortamında detaylı hata döndür
     return NextResponse.json(
       {
+        ok: false,
         error: "Sunucu hatası",
         ...(isDev && { detail: error?.message || String(error) }),
       },
