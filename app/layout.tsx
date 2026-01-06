@@ -13,26 +13,39 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Tanış - Seçici Eşleşme, Gerçek Buluşma",
-  description: "Tanış'ta amaç sonsuz mesajlaşma değil, gerçek buluşma. En az 3 foto ve yüz görünümü zorunlu. Doğrulama olmadan mesaj yok. Dating, BFF ve sosyal modlarıyla kapalı beta.",
-  keywords: ["tanış", "dating", "eşleşme", "buluşma", "arkadaşlık", "bff", "sosyal"],
-  authors: [{ name: "Tanış" }],
-  openGraph: {
-    title: "Tanış - Seçici Eşleşme, Gerçek Buluşma",
-    description: "Gerçek buluşma odaklı dating uygulaması. En az 3 foto, doğrulama zorunlu.",
-    url: "https://tanis.to",
-    siteName: "Tanış",
-    locale: "tr_TR",
-    type: "website",
+  metadataBase: new URL("https://tanis.to"),
+  title: {
+    default: "Tanış.to | Güvenli ve Modern Tanışma Platformu",
+    template: "%s | Tanış.to",
   },
-  twitter: {
-    card: "summary_large_image",
-    title: "Tanış - Seçici Eşleşme, Gerçek Buluşma",
-    description: "Gerçek buluşma odaklı dating uygulaması.",
-  },
+  description: "Tanış.to, gizlilik odaklı ve modern bir tanışma deneyimi sunar. Gerçek insanlar, gerçek bağlantılar.",
+  keywords: ["tanışma", "dating", "güvenli tanışma", "online tanışma", "tanış.to"],
+  authors: [{ name: "Tanış.to" }],
+  creator: "Tanış.to",
+  publisher: "Tanış.to",
   robots: {
     index: true,
     follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+    },
+  },
+  openGraph: {
+    type: "website",
+    locale: "tr_TR",
+    url: "https://tanis.to",
+    title: "Tanış.to | Güvenli ve Modern Tanışma Platformu",
+    description: "Tanış.to, gizlilik odaklı ve modern bir tanışma deneyimi sunar. Gerçek insanlar, gerçek bağlantılar.",
+    siteName: "Tanış.to",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Tanış.to | Güvenli ve Modern Tanışma Platformu",
+    description: "Tanış.to, gizlilik odaklı ve modern bir tanışma deneyimi sunar.",
+  },
+  alternates: {
+    canonical: "https://tanis.to",
   },
 };
 
