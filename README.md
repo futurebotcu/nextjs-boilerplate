@@ -1,36 +1,75 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Tanış — Waitlist Website
 
-## Getting Started
+**Pre-launch website and waitlist for "Tanış", a selective-matching concept focused on real-life meetings.**
+**Gerçek buluşmaya odaklanan seçici eşleşme konsepti "Tanış" için lansman öncesi web sitesi ve bekleme listesi.**
 
-First, run the development server:
+> Repository name is kept as `nextjs-boilerplate`; the project itself is Tanış. / Depo adı `nextjs-boilerplate` olarak korunmuştur; proje Tanış'tır.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+---
+
+## Project Overview / Proje Hakkında
+
+**EN** — A Next.js website that explains the Tanış idea — fewer endless chats, more planned real meetings with verified profiles — and collects waitlist sign-ups. It includes a protected admin area to review sign-ups and export them as CSV.
+
+**TR** — Tanış fikrini (sonsuz mesajlaşma yerine doğrulanmış profillerle planlanan gerçek buluşmalar) anlatan ve bekleme listesi kaydı toplayan bir Next.js web sitesi. Kayıtları incelemek ve CSV olarak dışa aktarmak için korumalı bir yönetim alanı içerir.
+
+## Problem & Purpose / Problem ve Amaç
+
+**EN** — Before building a full app, the concept needed a way to test demand and collect early users. The site provides a low-cost validation step: a clear message, a sign-up form and basic admin reporting.
+
+**TR** — Tam bir uygulama geliştirmeden önce konseptin talebini ölçmek ve ilk kullanıcıları toplamak gerekiyordu. Site, düşük maliyetli bir doğrulama adımı sunar: net bir mesaj, kayıt formu ve temel yönetim raporu.
+
+## Key Features / Temel Özellikler
+
+| EN | TR |
+|---|---|
+| Landing page and verification explainer page | Ana sayfa ve doğrulama açıklama sayfası |
+| Waitlist API with input validation, body-size limit and IP-based rate limiting | Girdi doğrulama, istek boyutu sınırı ve IP bazlı hız sınırlı bekleme listesi API'si |
+| SQLite storage (`better-sqlite3`), path configurable via `WAITLIST_DB_PATH` | SQLite depolama (`better-sqlite3`), yol `WAITLIST_DB_PATH` ile ayarlanabilir |
+| Admin area behind HTTP Basic Auth (timing-safe compare), summary stats and CSV export | HTTP Basic Auth (zamanlamaya dayanıklı karşılaştırma) arkasında yönetim alanı, özet istatistikler ve CSV dışa aktarma |
+| Admin is disabled entirely when credentials are not configured | Kimlik bilgileri tanımlı değilse yönetim alanı tamamen kapalıdır |
+| Health endpoint and privacy page | Sağlık kontrolü uç noktası ve gizlilik sayfası |
+
+## Technology Stack / Teknoloji Altyapısı
+
+Next.js 15 (App Router) · React 19 · TypeScript · better-sqlite3 · GitHub Actions
+
+## Architecture / Mimari
+
+```
+app/                      # pages: /, /verify, /privacy, /admin/waitlist
+app/api/waitlist          # POST sign-up (validation + rate limit)
+app/api/admin/waitlist    # CSV export (Basic Auth via middleware.ts)
+app/api/health            # health check
+lib/db.ts                 # SQLite singleton
+scripts/                  # waitlist migration, normalisation and smoke test
+docs/                     # deployment guide, plans for e-mail and verification
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Testing / Testler
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+**EN** — CI installs dependencies, builds the app and runs `scripts/smoke-waitlist.mjs` against the running server. There is no unit-test suite.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+**TR** — CI bağımlılıkları kurar, uygulamayı derler ve çalışan sunucuya karşı `scripts/smoke-waitlist.mjs` duman testini çalıştırır. Birim test paketi yoktur.
 
-## Learn More
+## Current Status / Mevcut Durum
 
-To learn more about Next.js, take a look at the following resources:
+**EN** — Waitlist MVP. E-mail sending and profile verification are documented as plans in `docs/` and are **not implemented**. The matching app itself is not part of this repository.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+**TR** — Bekleme listesi MVP'si. E-posta gönderimi ve profil doğrulama `docs/` altında plan olarak belgelenmiştir ve **henüz uygulanmamıştır**. Eşleşme uygulamasının kendisi bu depoda değildir.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Installation / Kurulum
 
-## Deploy on Vercel
+```bash
+npm install
+cp .env.local.example .env.local   # set ADMIN_USER and a strong ADMIN_PASS
+npm run dev                        # http://localhost:3000
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Development Approach / Geliştirme Yaklaşımı
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Built by Fatih Kartal with AI-assisted engineering workflows. / Fatih Kartal tarafından yapay zekâ destekli geliştirme süreçleriyle geliştirildi.
+
+## License / Lisans
+
+No open-source license is granted; all rights reserved. / Açık kaynak lisansı verilmemiştir; tüm hakları saklıdır.
