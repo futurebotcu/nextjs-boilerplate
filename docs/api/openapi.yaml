@@ -1,0 +1,1602 @@
+openapi: 3.0.3
+info:
+  title: Tanis Mobile API
+  description: |
+    RESTful API for Tanis dating/BFF mobile application.
+
+    ## Features
+    - **50/50 Gender Balance**: Automatic waitlist management to maintain gender parity
+    - **1 Post/Day Limit**: Users can create one 150-character post per day
+    - **Mode Separation**: Dating and BFF modes with separate matching pools
+    - **Video Upload**: Presigned URL-based video uploads with chunked support
+
+    ## Authentication
+    All authenticated endpoints require a Bearer token in the Authorization header:
+    ```
+    Authorization: Bearer <access_token>
+    ```
+
+    Access tokens expire after 7 days. Use the refresh token to obtain new tokens.
+  version: 1.0.0
+  contact:
+    name: Tanis Support
+    email: support@tanis.app
+
+servers:
+  - url: /api/v1
+    description: API v1
+
+tags:
+  - name: Auth
+    description: Authentication endpoints
+  - name: User
+    description: User profile management
+  - name: Posts
+    description: Post creation and discovery
+  - name: Discovery
+    description: User discovery and swiping
+  - name: Matches
+    description: Match management
+  - name: Video
+    description: Video upload endpoints
+  - name: Waitlist
+    description: Waitlist status
+  - name: Admin
+    description: Admin endpoints (Basic Auth required)
+
+paths:
+  /auth/register:
+    post:
+      tags: [Auth]
+      summary: Register a new user
+      description: |
+        Create a new account with gender and mode selection.
+        User may be waitlisted if gender balance requires it.
+      operationId: register
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '201':
+          description: Registration successful
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegisterResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '409':
+          description: Email already registered
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Login to existing account
+      operationId: login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Login successful
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          description: Invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Account suspended
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+  /auth/refresh:
+    post:
+      tags: [Auth]
+      summary: Refresh access token
+      operationId: refreshToken
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refreshToken]
+              properties:
+                refreshToken:
+                  type: string
+      responses:
+        '200':
+          description: Token refreshed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+        '401':
+          description: Invalid or expired refresh token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /auth/logout:
+    post:
+      tags: [Auth]
+      summary: Logout and invalidate refresh token
+      operationId: logout
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refreshToken]
+              properties:
+                refreshToken:
+                  type: string
+      responses:
+        '200':
+          description: Logout successful
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+
+  /user/me:
+    get:
+      tags: [User]
+      summary: Get current user profile
+      operationId: getProfile
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: User profile
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfile'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+    patch:
+      tags: [User]
+      summary: Update user profile
+      operationId: updateProfile
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfileUpdateRequest'
+      responses:
+        '200':
+          description: Profile updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfile'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /user/me/photo:
+    post:
+      tags: [User]
+      summary: Get presigned URL for photo upload
+      operationId: getPhotoUploadUrl
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PhotoUploadRequest'
+      responses:
+        '200':
+          description: Presigned URL generated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PresignedUrlResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /user/me/mode:
+    put:
+      tags: [User]
+      summary: Change user mode (30-day cooldown)
+      operationId: changeMode
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [mode]
+              properties:
+                mode:
+                  $ref: '#/components/schemas/Mode'
+      responses:
+        '200':
+          description: Mode changed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ModeChangeResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          description: Cooldown period not elapsed
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Error'
+                  - type: object
+                    properties:
+                      cooldownEndsAt:
+                        type: string
+                        format: date-time
+                      daysRemaining:
+                        type: integer
+
+  /posts:
+    get:
+      tags: [Posts]
+      summary: Get posts feed for current mode
+      operationId: getPosts
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 50
+            maximum: 100
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            default: 0
+      responses:
+        '200':
+          description: Posts list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PostsListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/NotActive'
+
+    post:
+      tags: [Posts]
+      summary: Create a new post (1/day limit, 150 chars max)
+      operationId: createPost
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePostRequest'
+      responses:
+        '201':
+          description: Post created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreatePostResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/NotActive'
+        '429':
+          description: Daily post limit reached
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Error'
+                  - type: object
+                    properties:
+                      limit:
+                        type: integer
+                      nextPostAt:
+                        type: string
+                        format: date-time
+
+  /posts/{postId}:
+    get:
+      tags: [Posts]
+      summary: Get a single post
+      operationId: getPost
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/PostId'
+      responses:
+        '200':
+          description: Post details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PostDetail'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/NotActive'
+        '404':
+          description: Post not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '410':
+          description: Post has expired
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+    delete:
+      tags: [Posts]
+      summary: Delete own post
+      operationId: deletePost
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/PostId'
+      responses:
+        '200':
+          description: Post deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: Cannot delete other user's post
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Post not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /posts/{postId}/like:
+    post:
+      tags: [Posts]
+      summary: Like a post (may trigger match)
+      operationId: likePost
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/PostId'
+      responses:
+        '200':
+          description: Post liked
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LikeResponse'
+        '400':
+          description: Cannot like own post
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/NotActive'
+        '404':
+          description: Post not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Already liked this post
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '410':
+          description: Post has expired
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /discovery:
+    get:
+      tags: [Discovery]
+      summary: Get discovery profiles
+      description: |
+        Returns profiles for discovery based on mode:
+        - Dating: opposite gender only
+        - BFF: same gender only
+      operationId: getDiscovery
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+            maximum: 50
+      responses:
+        '200':
+          description: Discovery profiles
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DiscoveryResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/NotActive'
+
+  /discovery/swipe:
+    post:
+      tags: [Discovery]
+      summary: Swipe on a user (20 likes/day limit)
+      operationId: swipe
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SwipeRequest'
+      responses:
+        '200':
+          description: Swipe recorded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SwipeResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/NotActive'
+        '404':
+          description: Target user not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Already swiped on this user
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Daily like limit reached
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Error'
+                  - type: object
+                    properties:
+                      limit:
+                        type: integer
+                      nextLikeAt:
+                        type: string
+                        format: date-time
+
+  /matches:
+    get:
+      tags: [Matches]
+      summary: Get all matches
+      operationId: getMatches
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Matches list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MatchesListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/NotActive'
+
+  /matches/{matchId}:
+    get:
+      tags: [Matches]
+      summary: Get match details
+      operationId: getMatch
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/MatchId'
+      responses:
+        '200':
+          description: Match details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MatchDetail'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: Not your match
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Match not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+    delete:
+      tags: [Matches]
+      summary: Unmatch
+      operationId: unmatch
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/MatchId'
+      responses:
+        '200':
+          description: Unmatched successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: Not your match
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Match not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /video/upload:
+    post:
+      tags: [Video]
+      summary: Request presigned URL for video upload
+      operationId: requestVideoUpload
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VideoUploadRequest'
+      responses:
+        '200':
+          description: Presigned URL generated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VideoUploadResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/NotActive'
+        '429':
+          description: Upload rate limit exceeded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /video/upload/{uploadId}/confirm:
+    post:
+      tags: [Video]
+      summary: Confirm upload completion and start processing
+      operationId: confirmVideoUpload
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UploadId'
+      responses:
+        '200':
+          description: Upload confirmed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+                  uploadId:
+                    type: string
+        '400':
+          description: Upload already confirmed or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: Not your upload
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /video/upload/{uploadId}/status:
+    get:
+      tags: [Video]
+      summary: Get upload processing status
+      operationId: getUploadStatus
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UploadId'
+      responses:
+        '200':
+          description: Upload status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UploadStatusResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: Upload not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /waitlist/position:
+    get:
+      tags: [Waitlist]
+      summary: Get current user's waitlist position
+      operationId: getWaitlistPosition
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Waitlist status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WaitlistPositionResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /admin/gender-ratio:
+    get:
+      tags: [Admin]
+      summary: Get gender ratio statistics
+      operationId: getGenderRatio
+      security:
+        - BasicAuth: []
+      responses:
+        '200':
+          description: Gender ratio stats
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GenderRatioResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /admin/waitlist:
+    get:
+      tags: [Admin]
+      summary: Get user waitlist
+      operationId: getAdminWaitlist
+      security:
+        - BasicAuth: []
+      parameters:
+        - name: mode
+          in: query
+          schema:
+            $ref: '#/components/schemas/Mode'
+      responses:
+        '200':
+          description: Waitlist data
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminWaitlistResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /admin/waitlist/{userId}/activate:
+    post:
+      tags: [Admin]
+      summary: Manually activate a waitlisted user
+      operationId: activateUser
+      security:
+        - BasicAuth: []
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: User activated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminActivateResponse'
+        '400':
+          description: User not on waitlist
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: User not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /admin/waitlist/process:
+    post:
+      tags: [Admin]
+      summary: Batch process waitlist activations
+      operationId: processWaitlist
+      security:
+        - BasicAuth: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                mode:
+                  $ref: '#/components/schemas/Mode'
+                maxActivations:
+                  type: integer
+                  default: 10
+                  minimum: 1
+                  maximum: 100
+      responses:
+        '200':
+          description: Waitlist processed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProcessWaitlistResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /admin/users/{userId}:
+    get:
+      tags: [Admin]
+      summary: Get user details
+      operationId: getAdminUser
+      security:
+        - BasicAuth: []
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: User details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUserDetail'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: User not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+    patch:
+      tags: [Admin]
+      summary: Update user status
+      operationId: updateAdminUser
+      security:
+        - BasicAuth: []
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status:
+                  $ref: '#/components/schemas/UserStatus'
+      responses:
+        '200':
+          description: User updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUserDetail'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: User not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    BasicAuth:
+      type: http
+      scheme: basic
+
+  parameters:
+    PostId:
+      name: postId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    MatchId:
+      name: matchId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    UploadId:
+      name: uploadId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+  responses:
+    Unauthorized:
+      description: Authentication required
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotActive:
+      description: Account not active
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/Error'
+              - type: object
+                properties:
+                  status:
+                    $ref: '#/components/schemas/UserStatus'
+    ValidationError:
+      description: Validation error
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              error:
+                type: string
+              errors:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    field:
+                      type: string
+                    message:
+                      type: string
+    RateLimited:
+      description: Rate limit exceeded
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+  schemas:
+    Error:
+      type: object
+      required: [error, message]
+      properties:
+        error:
+          type: string
+        message:
+          type: string
+
+    Gender:
+      type: string
+      enum: [male, female]
+
+    Mode:
+      type: string
+      enum: [dating, bff]
+
+    UserStatus:
+      type: string
+      enum: [pending, active, waitlisted, suspended]
+
+    SwipeAction:
+      type: string
+      enum: [like, pass]
+
+    VideoStatus:
+      type: string
+      enum: [pending, uploading, processing, completed, failed]
+
+    RegisterRequest:
+      type: object
+      required: [email, password, name, gender, mode]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 8
+          maxLength: 128
+        name:
+          type: string
+          minLength: 2
+          maxLength: 50
+        gender:
+          $ref: '#/components/schemas/Gender'
+        mode:
+          $ref: '#/components/schemas/Mode'
+
+    RegisterResponse:
+      type: object
+      properties:
+        user:
+          type: object
+          properties:
+            id:
+              type: string
+            email:
+              type: string
+            name:
+              type: string
+            gender:
+              $ref: '#/components/schemas/Gender'
+            mode:
+              $ref: '#/components/schemas/Mode'
+            status:
+              $ref: '#/components/schemas/UserStatus'
+            waitlistPosition:
+              type: integer
+        accessToken:
+          type: string
+        refreshToken:
+          type: string
+        expiresIn:
+          type: integer
+          description: Token expiry in seconds
+
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+
+    LoginResponse:
+      type: object
+      properties:
+        user:
+          $ref: '#/components/schemas/UserProfile'
+        accessToken:
+          type: string
+        refreshToken:
+          type: string
+        expiresIn:
+          type: integer
+
+    TokenResponse:
+      type: object
+      properties:
+        accessToken:
+          type: string
+        refreshToken:
+          type: string
+        expiresIn:
+          type: integer
+
+    UserProfile:
+      type: object
+      properties:
+        id:
+          type: string
+        email:
+          type: string
+        name:
+          type: string
+        bio:
+          type: string
+        photoUrl:
+          type: string
+        gender:
+          $ref: '#/components/schemas/Gender'
+        mode:
+          $ref: '#/components/schemas/Mode'
+        status:
+          $ref: '#/components/schemas/UserStatus'
+        waitlistPosition:
+          type: integer
+        todayPostCount:
+          type: integer
+        todayLikeCount:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+
+    ProfileUpdateRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 50
+        bio:
+          type: string
+          maxLength: 500
+
+    PhotoUploadRequest:
+      type: object
+      required: [fileName, fileSize, mimeType]
+      properties:
+        fileName:
+          type: string
+        fileSize:
+          type: integer
+          maximum: 10485760
+        mimeType:
+          type: string
+          enum: [image/jpeg, image/png, image/webp]
+
+    PresignedUrlResponse:
+      type: object
+      properties:
+        uploadId:
+          type: string
+        uploadUrl:
+          type: string
+          format: uri
+        s3Key:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+
+    ModeChangeResponse:
+      type: object
+      properties:
+        mode:
+          $ref: '#/components/schemas/Mode'
+        status:
+          $ref: '#/components/schemas/UserStatus'
+        waitlistPosition:
+          type: integer
+        lastModeChange:
+          type: string
+          format: date-time
+        nextModeChangeAt:
+          type: string
+          format: date-time
+
+    CreatePostRequest:
+      type: object
+      required: [content]
+      properties:
+        content:
+          type: string
+          minLength: 1
+          maxLength: 150
+
+    CreatePostResponse:
+      type: object
+      properties:
+        id:
+          type: string
+        content:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+        remainingToday:
+          type: integer
+
+    PostAuthor:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        photoUrl:
+          type: string
+
+    PostSummary:
+      type: object
+      properties:
+        id:
+          type: string
+        content:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+        author:
+          $ref: '#/components/schemas/PostAuthor'
+        isOwn:
+          type: boolean
+
+    PostDetail:
+      allOf:
+        - $ref: '#/components/schemas/PostSummary'
+        - type: object
+          properties:
+            likeCount:
+              type: integer
+
+    PostsListResponse:
+      type: object
+      properties:
+        posts:
+          type: array
+          items:
+            $ref: '#/components/schemas/PostSummary'
+        pagination:
+          type: object
+          properties:
+            limit:
+              type: integer
+            offset:
+              type: integer
+            hasMore:
+              type: boolean
+
+    LikeResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        matchCreated:
+          type: boolean
+        match:
+          type: object
+          properties:
+            id:
+              type: string
+            user:
+              $ref: '#/components/schemas/PostAuthor'
+
+    DiscoveryProfile:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        bio:
+          type: string
+        photoUrl:
+          type: string
+        gender:
+          $ref: '#/components/schemas/Gender'
+
+    DiscoveryResponse:
+      type: object
+      properties:
+        profiles:
+          type: array
+          items:
+            $ref: '#/components/schemas/DiscoveryProfile'
+        mode:
+          $ref: '#/components/schemas/Mode'
+        hasMore:
+          type: boolean
+
+    SwipeRequest:
+      type: object
+      required: [targetUserId, action]
+      properties:
+        targetUserId:
+          type: string
+        action:
+          $ref: '#/components/schemas/SwipeAction'
+
+    SwipeResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        action:
+          $ref: '#/components/schemas/SwipeAction'
+        matchCreated:
+          type: boolean
+        match:
+          type: object
+          properties:
+            id:
+              type: string
+            user:
+              $ref: '#/components/schemas/PostAuthor'
+        remainingLikesToday:
+          type: integer
+
+    MatchUser:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        bio:
+          type: string
+        photoUrl:
+          type: string
+        gender:
+          $ref: '#/components/schemas/Gender'
+
+    MatchDetail:
+      type: object
+      properties:
+        id:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        mode:
+          $ref: '#/components/schemas/Mode'
+        user:
+          $ref: '#/components/schemas/MatchUser'
+
+    MatchesListResponse:
+      type: object
+      properties:
+        matches:
+          type: array
+          items:
+            $ref: '#/components/schemas/MatchDetail'
+        count:
+          type: integer
+
+    VideoUploadRequest:
+      type: object
+      required: [fileName, fileSize, mimeType]
+      properties:
+        fileName:
+          type: string
+        fileSize:
+          type: integer
+          maximum: 104857600
+        mimeType:
+          type: string
+          enum: [video/mp4, video/quicktime, video/webm]
+
+    VideoUploadResponse:
+      type: object
+      properties:
+        uploadId:
+          type: string
+        uploadUrl:
+          type: string
+          format: uri
+        expiresAt:
+          type: string
+          format: date-time
+        instructions:
+          type: object
+          properties:
+            method:
+              type: string
+            headers:
+              type: object
+
+    UploadStatusResponse:
+      type: object
+      properties:
+        uploadId:
+          type: string
+        status:
+          $ref: '#/components/schemas/VideoStatus'
+        fileSize:
+          type: integer
+        durationSeconds:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    WaitlistPositionResponse:
+      type: object
+      properties:
+        onWaitlist:
+          type: boolean
+        position:
+          type: integer
+        mode:
+          $ref: '#/components/schemas/Mode'
+        status:
+          $ref: '#/components/schemas/UserStatus'
+
+    GenderModeStats:
+      type: object
+      properties:
+        maleCount:
+          type: integer
+        femaleCount:
+          type: integer
+        ratio:
+          type: string
+        balanced:
+          type: boolean
+        total:
+          type: integer
+
+    GenderRatioResponse:
+      type: object
+      properties:
+        dating:
+          $ref: '#/components/schemas/GenderModeStats'
+        bff:
+          $ref: '#/components/schemas/GenderModeStats'
+        timestamp:
+          type: string
+          format: date-time
+
+    AdminWaitlistEntry:
+      type: object
+      properties:
+        position:
+          type: integer
+        mode:
+          $ref: '#/components/schemas/Mode'
+        createdAt:
+          type: string
+          format: date-time
+        user:
+          type: object
+          properties:
+            id:
+              type: string
+            email:
+              type: string
+            name:
+              type: string
+            gender:
+              $ref: '#/components/schemas/Gender'
+
+    AdminWaitlistResponse:
+      type: object
+      properties:
+        waitlist:
+          oneOf:
+            - type: array
+              items:
+                $ref: '#/components/schemas/AdminWaitlistEntry'
+            - type: object
+              properties:
+                dating:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/AdminWaitlistEntry'
+                bff:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/AdminWaitlistEntry'
+        counts:
+          type: object
+          properties:
+            dating:
+              type: integer
+            bff:
+              type: integer
+            total:
+              type: integer
+        timestamp:
+          type: string
+          format: date-time
+
+    AdminActivateResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        user:
+          type: object
+          properties:
+            id:
+              type: string
+            email:
+              type: string
+            name:
+              type: string
+            gender:
+              $ref: '#/components/schemas/Gender'
+            mode:
+              $ref: '#/components/schemas/Mode'
+            status:
+              $ref: '#/components/schemas/UserStatus'
+        message:
+          type: string
+
+    ProcessWaitlistResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        results:
+          type: array
+          items:
+            type: object
+            properties:
+              mode:
+                $ref: '#/components/schemas/Mode'
+              activated:
+                type: integer
+        totalActivated:
+          type: integer
+        timestamp:
+          type: string
+          format: date-time
+
+    AdminUserDetail:
+      type: object
+      properties:
+        id:
+          type: string
+        email:
+          type: string
+        name:
+          type: string
+        bio:
+          type: string
+        photoUrl:
+          type: string
+        gender:
+          $ref: '#/components/schemas/Gender'
+        mode:
+          $ref: '#/components/schemas/Mode'
+        status:
+          $ref: '#/components/schemas/UserStatus'
+        waitlistPosition:
+          type: integer
+        lastModeChange:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
